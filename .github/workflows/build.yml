@@ -1,1 +1,1718 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Create project files
+        run: |
+          mkdir -p proj
+          cat > proj/settings.gradle.kts <<'EOF_0'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Zvonok"
+          include(":app")
+          EOF_0
+          mkdir -p proj
+          cat > proj/gradle.properties <<'EOF_1'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF_1
+          mkdir -p proj/app
+          cat > proj/app/build.gradle.kts <<'EOF_2'
+          plugins {
+              id("com.android.application") version "8.5.2"
+              id("org.jetbrains.kotlin.android") version "1.9.24"
+          }
 
+          android {
+              namespace = "com.zvonok.app"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.zvonok.app"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 2
+                  versionName = "2.0"
+              }
+              signingConfigs {
+                  getByName("debug") {
+                      storeFile = file("debug.keystore")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+          }
+          EOF_2
+          mkdir -p proj/app/src/main
+          cat > proj/app/src/main/AndroidManifest.xml <<'EOF_3'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+              <application
+                  android:name=".App"
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="Звонок"
+                  android:theme="@style/AppTheme">
+
+                  <activity
+                      android:name=".SplashActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:theme="@style/Splash">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="false"
+                      android:screenOrientation="portrait"
+                      android:windowSoftInputMode="adjustResize" />
+
+                  <service
+                      android:name=".ScheduleService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Lock screen lesson info" />
+                  </service>
+
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      </intent-filter>
+                  </receiver>
+              </application>
+          </manifest>
+          EOF_3
+          mkdir -p proj/app/src/main/res/values
+          cat > proj/app/src/main/res/values/styles.xml <<'EOF_4'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="splash">#4F46E5</color>
+              <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="colorAccent">#6D6DF5</item>
+                  <item name="colorPrimary">#6D6DF5</item>
+              </style>
+              <style name="Splash" parent="Theme.AppCompat.NoActionBar">
+                  <item name="android:windowBackground">@color/splash</item>
+                  <item name="android:windowSplashScreenBackground">@color/splash</item>
+              </style>
+          </resources>
+          EOF_4
+          mkdir -p proj/app/src/main/res/drawable
+          cat > proj/app/src/main/res/drawable/ic_launcher_background.xml <<'EOF_5'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:pathData="M0,0h108v108h-108z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:startX="0"
+                          android:startY="0"
+                          android:endX="108"
+                          android:endY="108"
+                          android:type="linear">
+                          <item android:offset="0" android:color="#4F46E5" />
+                          <item android:offset="0.55" android:color="#7C3AED" />
+                          <item android:offset="1" android:color="#C026D3" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+          </vector>
+          EOF_5
+          mkdir -p proj/app/src/main/res/drawable
+          cat > proj/app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF_6'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <group
+                  android:scaleX="2.6"
+                  android:scaleY="2.6"
+                  android:translateX="22.8"
+                  android:translateY="25.8">
+                  <path
+                      android:fillColor="#FFFFFF"
+                      android:pathData="M12,2.5 C9.3,2.5 7.2,4.6 7.2,7.3 L7.2,11.2 L5,14.8 L19,14.8 L16.8,11.2 L16.8,7.3 C16.8,4.6 14.7,2.5 12,2.5 Z M9.6,16.8 A2.4,2.4 0 0 0 14.4,16.8 Z" />
+              </group>
+          </vector>
+          EOF_6
+          mkdir -p proj/app/src/main/res/drawable
+          cat > proj/app/src/main/res/drawable/ic_stat_bell.xml <<'EOF_7'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M12,2.5 C9.3,2.5 7.2,4.6 7.2,7.3 L7.2,11.2 L5,14.8 L19,14.8 L16.8,11.2 L16.8,7.3 C16.8,4.6 14.7,2.5 12,2.5 Z M9.6,16.8 A2.4,2.4 0 0 0 14.4,16.8 Z" />
+          </vector>
+          EOF_7
+          mkdir -p proj/app/src/main/res/mipmap-anydpi-v26
+          cat > proj/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF_8'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+              <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF_8
+          mkdir -p proj/app/src/main/res/mipmap-anydpi-v26
+          cat > proj/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF_9'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+              <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF_9
+          mkdir -p proj/app/src/main/java/com/zvonok/app
+          cat > proj/app/src/main/java/com/zvonok/app/App.kt <<'EOF_10'
+          package com.zvonok.app
+
+          import android.app.Application
+          import android.content.Context
+          import androidx.appcompat.app.AppCompatDelegate
+
+          class App : Application() {
+              override fun onCreate() {
+                  super.onCreate()
+                  ctx = this
+                  AppCompatDelegate.setDefaultNightMode(Pal.nightMode(Prefs.theme))
+              }
+
+              companion object {
+                  lateinit var ctx: Context
+              }
+          }
+          EOF_10
+          mkdir -p proj/app/src/main/java/com/zvonok/app
+          cat > proj/app/src/main/java/com/zvonok/app/Data.kt <<'EOF_11'
+          package com.zvonok.app
+
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.util.Calendar
+          import java.util.Locale
+
+          data class Lesson(val name: String, val start: Int, val end: Int)
+
+          class Schedule(val id: Long, var name: String) {
+              val days: Array<MutableList<Lesson>> = Array(7) { mutableListOf<Lesson>() }
+              fun count(): Int = days.sumOf { it.size }
+          }
+
+          object Prefs {
+              private val p get() = App.ctx.getSharedPreferences("zvonok", Context.MODE_PRIVATE)
+
+              var theme: Int
+                  get() = p.getInt("theme", 0)
+                  set(v) { p.edit().putInt("theme", v).apply() }
+
+              var lang: String
+                  get() {
+                      val s = p.getString("lang", null)
+                      if (s != null) return s
+                      val d = Locale.getDefault().language
+                      return if (d == "ru" || d == "kk" || d == "en") d else "en"
+                  }
+                  set(v) { p.edit().putString("lang", v).apply() }
+
+              var lockOn: Boolean
+                  get() = p.getBoolean("lock", true)
+                  set(v) { p.edit().putBoolean("lock", v).apply() }
+
+              var h24: Boolean
+                  get() = p.getBoolean("h24", true)
+                  set(v) { p.edit().putBoolean("h24", v).apply() }
+
+              var activeId: Long
+                  get() = p.getLong("active", -1L)
+                  set(v) { p.edit().putLong("active", v).apply() }
+
+              var raw: String?
+                  get() = p.getString("data", null)
+                  set(v) { p.edit().putString("data", v).apply() }
+          }
+
+          object Store {
+              fun load(): MutableList<Schedule> {
+                  val out = mutableListOf<Schedule>()
+                  val raw = Prefs.raw ?: return out
+                  try {
+                      val arr = JSONArray(raw)
+                      for (i in 0 until arr.length()) {
+                          val o = arr.getJSONObject(i)
+                          val s = Schedule(o.getLong("id"), o.getString("name"))
+                          val d = o.getJSONObject("days")
+                          for (k in 0..6) {
+                              val a = d.optJSONArray(k.toString()) ?: continue
+                              for (j in 0 until a.length()) {
+                                  val x = a.getJSONObject(j)
+                                  s.days[k].add(Lesson(x.getString("n"), x.getInt("s"), x.getInt("e")))
+                              }
+                          }
+                          out.add(s)
+                      }
+                  } catch (e: Exception) {
+                  }
+                  return out
+              }
+
+              fun save(list: List<Schedule>) {
+                  val arr = JSONArray()
+                  for (s in list) {
+                      val d = JSONObject()
+                      for (k in 0..6) {
+                          val a = JSONArray()
+                          for (l in s.days[k]) {
+                              a.put(JSONObject().put("n", l.name).put("s", l.start).put("e", l.end))
+                          }
+                          d.put(k.toString(), a)
+                      }
+                      arr.put(JSONObject().put("id", s.id).put("name", s.name).put("days", d))
+                  }
+                  Prefs.raw = arr.toString()
+              }
+
+              fun active(list: List<Schedule>): Schedule? =
+                  list.firstOrNull { it.id == Prefs.activeId } ?: list.firstOrNull()
+          }
+
+          object L {
+              val langs = listOf("ru", "en", "kk")
+              val langNames = listOf("Русский", "English", "Қазақша")
+
+              private val T: Map<String, Array<String>> = mapOf(
+                  "app" to arrayOf("Звонок", "Zvonok", "Звонок"),
+                  "tag" to arrayOf("Твоё расписание всегда рядом", "Your schedule, always at hand", "Кестеңіз әрқашан қасыңызда"),
+                  "my" to arrayOf("Мои расписания", "My schedules", "Менің кестелерім"),
+                  "empty" to arrayOf("Пусто", "Empty", "Бос"),
+                  "empty_hint" to arrayOf("Нажмите «+», чтобы добавить расписание", "Tap “+” to add a schedule", "Кесте қосу үшін «+» түймесін басыңыз"),
+                  "new_schedule" to arrayOf("Новое расписание", "New schedule", "Жаңа кесте"),
+                  "name" to arrayOf("Название", "Name", "Атауы"),
+                  "def_name" to arrayOf("Расписание", "Schedule", "Кесте"),
+                  "create" to arrayOf("Создать", "Create", "Жасау"),
+                  "save" to arrayOf("Сохранить", "Save", "Сақтау"),
+                  "cancel" to arrayOf("Отмена", "Cancel", "Бас тарту"),
+                  "delete" to arrayOf("Удалить", "Delete", "Өшіру"),
+                  "subject" to arrayOf("Предмет", "Subject", "Пән"),
+                  "start" to arrayOf("Начало", "Start", "Басталуы"),
+                  "end" to arrayOf("Конец", "End", "Аяқталуы"),
+                  "new_lesson" to arrayOf("Новый урок", "New lesson", "Жаңа сабақ"),
+                  "edit_lesson" to arrayOf("Изменить урок", "Edit lesson", "Сабақты өзгерту"),
+                  "err_name" to arrayOf("Введите предмет", "Enter a subject", "Пәнді енгізіңіз"),
+                  "err_time" to arrayOf("Конец должен быть позже начала", "End must be after start", "Аяқталу уақыты басталудан кейін болуы керек"),
+                  "no_lessons" to arrayOf("В этот день уроков нет", "No lessons this day", "Бұл күні сабақ жоқ"),
+                  "today" to arrayOf("Сегодня", "Today", "Бүгін"),
+                  "settings" to arrayOf("Настройки", "Settings", "Баптаулар"),
+                  "appearance" to arrayOf("Внешний вид", "Appearance", "Көрініс"),
+                  "theme" to arrayOf("Тема", "Theme", "Тақырып"),
+                  "th_sys" to arrayOf("Системная", "System", "Жүйелік"),
+                  "th_light" to arrayOf("Светлая", "Light", "Жарық"),
+                  "th_dark" to arrayOf("Тёмная", "Dark", "Қараңғы"),
+                  "language" to arrayOf("Язык", "Language", "Тіл"),
+                  "h24" to arrayOf("24-часовой формат", "24-hour format", "24 сағаттық формат"),
+                  "notif" to arrayOf("Уведомления", "Notifications", "Хабарландырулар"),
+                  "lock" to arrayOf("Показывать на экране блокировки", "Show on lock screen", "Құлып экранында көрсету"),
+                  "lock_sub" to arrayOf("Постоянное уведомление с текущим и следующим уроком", "Ongoing notification with the current and next lesson", "Ағымдағы және келесі сабақ туралы тұрақты хабарландыру"),
+                  "data" to arrayOf("Данные", "Data", "Деректер"),
+                  "clear" to arrayOf("Удалить все расписания", "Delete all schedules", "Барлық кестені өшіру"),
+                  "clear_q" to arrayOf("Удалить все расписания? Это нельзя отменить.", "Delete all schedules? This cannot be undone.", "Барлық кестені өшіру керек пе? Мұны қайтару мүмкін емес."),
+                  "about" to arrayOf("О приложении", "About", "Қосымша туралы"),
+                  "version" to arrayOf("Версия 2.0", "Version 2.0", "Нұсқа 2.0"),
+                  "on_lock" to arrayOf("На экране блокировки", "On lock screen", "Құлып экранында"),
+                  "del_q" to arrayOf("Удалить расписание «%s»?", "Delete schedule “%s”?", "«%s» кестесін өшіру керек пе?"),
+                  "no_now" to arrayOf("Сейчас урока нет", "No lesson right now", "Қазір сабақ жоқ"),
+                  "no_next" to arrayOf("Следующих уроков нет", "No more lessons", "Келесі сабақ жоқ"),
+                  "now_fmt" to arrayOf("Сейчас: %s — до %s (ещё %s)", "Now: %s — until %s (%s left)", "Қазір: %s — %s дейін (%s қалды)"),
+                  "next_today" to arrayOf("Следующий: %s — в %s (через %s)", "Next: %s — at %s (in %s)", "Келесі: %s — %s (%s кейін)"),
+                  "next_tom" to arrayOf("Следующий: %s — завтра в %s", "Next: %s — tomorrow at %s", "Келесі: %s — ертең %s"),
+                  "next_day" to arrayOf("Следующий: %s — %s, %s", "Next: %s — %s, %s", "Келесі: %s — %s, %s")
+              )
+
+              private val DL = arrayOf(
+                  arrayOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"),
+                  arrayOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+                  arrayOf("Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма", "Сенбі", "Жексенбі")
+              )
+              private val DS = arrayOf(
+                  arrayOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
+                  arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                  arrayOf("Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс")
+              )
+
+              private fun idx(): Int {
+                  val i = langs.indexOf(Prefs.lang)
+                  return if (i < 0) 1 else i
+              }
+
+              fun t(k: String): String = T[k]?.get(idx()) ?: k
+              fun f(k: String, vararg a: Any): String = String.format(t(k), *a)
+              fun dayLong(i: Int): String = DL[idx()][i]
+              fun dayShort(i: Int): String = DS[idx()][i]
+
+              fun lessons(n: Int): String = when (Prefs.lang) {
+                  "en" -> if (n == 1) "1 lesson" else "$n lessons"
+                  "kk" -> "$n сабақ"
+                  else -> {
+                      val m10 = n % 10
+                      val m100 = n % 100
+                      val w = if (m10 == 1 && m100 != 11) "урок"
+                      else if (m10 in 2..4 && m100 !in 12..14) "урока"
+                      else "уроков"
+                      "$n $w"
+                  }
+              }
+
+              fun dur(m: Int): String {
+                  val h = when (Prefs.lang) { "en" -> "h"; "kk" -> "сағ"; else -> "ч" }
+                  val mn = when (Prefs.lang) { "en" -> "min"; else -> "мин" }
+                  return if (m >= 60) "${m / 60} $h ${m % 60} $mn" else "$m $mn"
+              }
+
+              fun time(m: Int): String {
+                  if (Prefs.h24) return String.format("%02d:%02d", m / 60, m % 60)
+                  val h = (m / 60) % 12
+                  val hh = if (h == 0) 12 else h
+                  return String.format("%d:%02d %s", hh, m % 60, if (m / 60 < 12) "AM" else "PM")
+              }
+          }
+
+          object Status {
+              fun dayToday(): Int = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7
+
+              fun nowMin(): Int {
+                  val c = Calendar.getInstance()
+                  return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+              }
+
+              fun build(s: Schedule?): Pair<String, String> {
+                  if (s == null) return Pair(L.t("no_now"), "")
+                  val di = dayToday()
+                  val now = nowMin()
+                  val today = s.days[di].sortedBy { it.start }
+                  val cur = today.firstOrNull { now >= it.start && now < it.end }
+                  var nxt: Lesson? = today.firstOrNull { it.start > now }
+                  var nxtDay = 0
+                  if (nxt == null) {
+                      for (k in 1..7) {
+                          val l = s.days[(di + k) % 7].sortedBy { it.start }
+                          if (l.isNotEmpty()) {
+                              nxt = l[0]
+                              nxtDay = k
+                              break
+                          }
+                      }
+                  }
+                  val title = if (cur != null) L.f("now_fmt", cur.name, L.time(cur.end), L.dur(cur.end - now)) else L.t("no_now")
+                  val text = if (nxt != null) {
+                      when (nxtDay) {
+                          0 -> L.f("next_today", nxt.name, L.time(nxt.start), L.dur(nxt.start - now))
+                          1 -> L.f("next_tom", nxt.name, L.time(nxt.start))
+                          else -> L.f("next_day", nxt.name, L.dayLong((di + nxtDay) % 7).lowercase(), L.time(nxt.start))
+                      }
+                  } else L.t("no_next")
+                  return Pair(title, text)
+              }
+          }
+          EOF_11
+          mkdir -p proj/app/src/main/java/com/zvonok/app
+          cat > proj/app/src/main/java/com/zvonok/app/Ui.kt <<'EOF_12'
+          package com.zvonok.app
+
+          import android.animation.ValueAnimator
+          import android.content.Context
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Path
+          import android.graphics.RectF
+          import android.graphics.drawable.GradientDrawable
+          import android.view.MotionEvent
+          import android.view.View
+          import androidx.appcompat.app.AppCompatDelegate
+          import androidx.core.graphics.ColorUtils
+          import androidx.core.graphics.PathParser
+
+          const val MATCH = -1
+          const val WRAP = -2
+
+          fun dp(v: Int): Int = (v * App.ctx.resources.displayMetrics.density + 0.5f).toInt()
+          fun dpf(v: Float): Float = v * App.ctx.resources.displayMetrics.density
+
+          object Pal {
+              var dark = false
+              private fun c(l: String, d: String): Int = Color.parseColor(if (dark) d else l)
+              fun bg() = c("#F4F5FB", "#0E1016")
+              fun card() = c("#FFFFFF", "#181B25")
+              fun text() = c("#1B1D2A", "#F1F2F8")
+              fun sub() = c("#6B7084", "#9A9FB5")
+              fun line() = c("#E3E5F0", "#2A2E3D")
+              fun chip() = c("#E9EAF7", "#232736")
+              fun accent() = c("#5B5BF0", "#7C7CFF")
+              fun accent2() = c("#8B5CF6", "#A78BFA")
+              fun danger() = c("#E5484D", "#FF6B70")
+              fun nightMode(i: Int): Int = when (i) {
+                  1 -> AppCompatDelegate.MODE_NIGHT_NO
+                  2 -> AppCompatDelegate.MODE_NIGHT_YES
+                  else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+              }
+          }
+
+          val GRADS: Array<IntArray> = arrayOf(
+              intArrayOf(Color.parseColor("#5B5BF0"), Color.parseColor("#8B5CF6")),
+              intArrayOf(Color.parseColor("#06B6D4"), Color.parseColor("#3B82F6")),
+              intArrayOf(Color.parseColor("#F97316"), Color.parseColor("#EF4444")),
+              intArrayOf(Color.parseColor("#10B981"), Color.parseColor("#14B8A6")),
+              intArrayOf(Color.parseColor("#EC4899"), Color.parseColor("#F43F5E")),
+              intArrayOf(Color.parseColor("#F59E0B"), Color.parseColor("#F97316"))
+          )
+
+          fun gi(s: Schedule): IntArray = GRADS[(s.id % GRADS.size).toInt()]
+
+          fun gradDrawable(colors: IntArray, radiusDp: Float, oval: Boolean = false): GradientDrawable {
+              val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
+              if (oval) g.setShape(GradientDrawable.OVAL) else g.setCornerRadius(dpf(radiusDp))
+              return g
+          }
+
+          fun rectDrawable(color: Int, radiusDp: Float, strokeColor: Int = 0, strokeDp: Int = 0): GradientDrawable {
+              val g = GradientDrawable()
+              g.setColor(color)
+              g.setCornerRadius(dpf(radiusDp))
+              if (strokeDp > 0) g.setStroke(dp(strokeDp), strokeColor)
+              return g
+          }
+
+          fun ovalDrawable(color: Int, strokeColor: Int = 0, strokeDp: Int = 0): GradientDrawable {
+              val g = GradientDrawable()
+              g.setShape(GradientDrawable.OVAL)
+              g.setColor(color)
+              if (strokeDp > 0) g.setStroke(dp(strokeDp), strokeColor)
+              return g
+          }
+
+          fun View.pressable(onClick: () -> Unit) {
+              setOnClickListener { onClick() }
+              setOnTouchListener { v, e ->
+                  when (e.action) {
+                      MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
+                      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(150).start()
+                  }
+                  false
+              }
+          }
+
+          class Ico(c: Context, private val kind: String, private val color: Int, private val sw: Float = 2.2f) : View(c) {
+              private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+              private val path: Path? = PATHS[kind]?.let { PathParser.createPathFromPathData(it) }
+
+              override fun onDraw(cv: Canvas) {
+                  val s = minOf(width, height) / 24f
+                  cv.save()
+                  cv.translate((width - 24 * s) / 2f, (height - 24 * s) / 2f)
+                  cv.scale(s, s)
+                  paint.color = color
+                  if (kind == "gear") {
+                      paint.style = Paint.Style.STROKE
+                      paint.strokeCap = Paint.Cap.BUTT
+                      paint.strokeWidth = 3f
+                      cv.drawCircle(12f, 12f, 6.2f, paint)
+                      paint.strokeWidth = 3.4f
+                      for (i in 0 until 8) {
+                          cv.save()
+                          cv.rotate(i * 45f, 12f, 12f)
+                          cv.drawLine(12f, 1.7f, 12f, 4.7f, paint)
+                          cv.restore()
+                      }
+                  } else if (path != null) {
+                      if (kind in FILLED) {
+                          paint.style = Paint.Style.FILL
+                      } else {
+                          paint.style = Paint.Style.STROKE
+                          paint.strokeWidth = sw
+                          paint.strokeCap = Paint.Cap.ROUND
+                          paint.strokeJoin = Paint.Join.ROUND
+                      }
+                      cv.drawPath(path, paint)
+                  }
+                  cv.restore()
+              }
+
+              companion object {
+                  val FILLED = setOf("bell", "moon")
+                  val PATHS: Map<String, String> = mapOf(
+                      "plus" to "M12,5 L12,19 M5,12 L19,12",
+                      "back" to "M15,5 L8,12 L15,19",
+                      "chev" to "M9,5 L16,12 L9,19",
+                      "check" to "M5,12.5 L10,17.5 L19,7",
+                      "trash" to "M4.5,7 L19.5,7 M9,7 L9,4.5 L15,4.5 L15,7 M6.5,7 L7.5,19.5 L16.5,19.5 L17.5,7 M10.2,11 L10.2,16 M13.8,11 L13.8,16",
+                      "bell" to "M12,2.5 C9.3,2.5 7.2,4.6 7.2,7.3 L7.2,11.2 L5,14.8 L19,14.8 L16.8,11.2 L16.8,7.3 C16.8,4.6 14.7,2.5 12,2.5 Z M9.6,16.8 A2.4,2.4 0 0 0 14.4,16.8 Z",
+                      "clock" to "M21,12 A9,9 0 1,1 3,12 A9,9 0 1,1 21,12 Z M12,7 L12,12 L15.5,14",
+                      "moon" to "M21,12.8 A9,9 0 1,1 11.2,3 A7,7 0 0 0 21,12.8 Z",
+                      "globe" to "M21,12 A9,9 0 1,1 3,12 A9,9 0 1,1 21,12 Z M3,12 L21,12 M12,3 C8.2,7.2 8.2,16.8 12,21 M12,3 C15.8,7.2 15.8,16.8 12,21",
+                      "info" to "M21,12 A9,9 0 1,1 3,12 A9,9 0 1,1 21,12 Z M12,11 L12,16.5 M12,7.6 L12,7.7"
+                  )
+              }
+          }
+
+          class Toggle(c: Context, var on: Boolean, private val onChange: (Boolean) -> Unit) : View(c) {
+              private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+              private var t = if (on) 1f else 0f
+
+              init {
+                  setOnClickListener {
+                      on = !on
+                      val a = ValueAnimator.ofFloat(t, if (on) 1f else 0f)
+                      a.duration = 180
+                      a.addUpdateListener { t = it.animatedValue as Float; invalidate() }
+                      a.start()
+                      onChange(on)
+                  }
+              }
+
+              override fun onMeasure(w: Int, h: Int) {
+                  setMeasuredDimension(dp(52), dp(32))
+              }
+
+              override fun onDraw(cv: Canvas) {
+                  val w = width.toFloat()
+                  val h = height.toFloat()
+                  p.style = Paint.Style.FILL
+                  p.color = ColorUtils.blendARGB(Pal.line(), Pal.accent(), t)
+                  cv.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, p)
+                  p.color = Color.WHITE
+                  val r = h / 2 - dpf(3f)
+                  cv.drawCircle(h / 2 + (w - h) * t, h / 2, r, p)
+              }
+          }
+
+          class EmptyArt(c: Context) : View(c) {
+              private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+              private fun star(cv: Canvas, x: Float, y: Float, k: Float) {
+                  val path = Path()
+                  path.moveTo(x, y - 8 * k); path.lineTo(x + 2 * k, y - 2 * k); path.lineTo(x + 8 * k, y)
+                  path.lineTo(x + 2 * k, y + 2 * k); path.lineTo(x, y + 8 * k); path.lineTo(x - 2 * k, y + 2 * k)
+                  path.lineTo(x - 8 * k, y); path.lineTo(x - 2 * k, y - 2 * k); path.close()
+                  cv.drawPath(path, p)
+              }
+
+              override fun onDraw(cv: Canvas) {
+                  val s = minOf(width / 200f, height / 170f)
+                  cv.save()
+                  cv.translate((width - 200 * s) / 2f, (height - 170 * s) / 2f)
+                  cv.scale(s, s)
+                  p.style = Paint.Style.FILL
+                  p.color = ColorUtils.setAlphaComponent(Pal.accent(), 38)
+                  cv.drawCircle(100f, 88f, 80f, p)
+                  p.color = Pal.accent()
+                  cv.drawRoundRect(RectF(48f, 38f, 152f, 140f), 16f, 16f, p)
+                  p.color = Pal.card()
+                  cv.drawRoundRect(RectF(48f, 66f, 152f, 140f), 16f, 16f, p)
+                  cv.drawRect(48f, 66f, 152f, 90f, p)
+                  p.color = Pal.accent2()
+                  cv.drawRoundRect(RectF(72f, 28f, 79f, 48f), 3.5f, 3.5f, p)
+                  cv.drawRoundRect(RectF(121f, 28f, 128f, 48f), 3.5f, 3.5f, p)
+                  for (k in 0..2) {
+                      val y = 88f + k * 17f
+                      p.color = ColorUtils.setAlphaComponent(Pal.accent(), 120)
+                      cv.drawCircle(66f, y + 4f, 4.5f, p)
+                      p.color = Pal.line()
+                      cv.drawRoundRect(RectF(78f, y, 78f + 60f - k * 14f, y + 8f), 4f, 4f, p)
+                  }
+                  p.color = Pal.accent2()
+                  star(cv, 168f, 52f, 1f)
+                  star(cv, 32f, 106f, 0.7f)
+                  p.color = Pal.accent2()
+                  cv.drawCircle(150f, 134f, 16f, p)
+                  p.color = Color.WHITE
+                  p.style = Paint.Style.STROKE
+                  p.strokeWidth = 3.4f
+                  p.strokeCap = Paint.Cap.ROUND
+                  cv.drawLine(150f, 127f, 150f, 141f, p)
+                  cv.drawLine(143f, 134f, 157f, 134f, p)
+                  cv.restore()
+              }
+          }
+          EOF_12
+          mkdir -p proj/app/src/main/java/com/zvonok/app
+          cat > proj/app/src/main/java/com/zvonok/app/Service.kt <<'EOF_13'
+          package com.zvonok.app
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.graphics.Color
+          import android.os.Build
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import androidx.core.app.NotificationCompat
+          import androidx.core.app.ServiceCompat
+          import androidx.core.content.ContextCompat
+
+          class ScheduleService : Service() {
+              private val handler = Handler(Looper.getMainLooper())
+              private val tick = object : Runnable {
+                  override fun run() {
+                      if (!Prefs.lockOn || Store.load().isEmpty()) {
+                          stopSelf()
+                          return
+                      }
+                      getSystemService(NotificationManager::class.java).notify(ID, buildNotif())
+                      handler.postDelayed(this, 30_000)
+                  }
+              }
+
+              override fun onBind(i: Intent?): IBinder? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  val ch = NotificationChannel(CH, L.t("app"), NotificationManager.IMPORTANCE_LOW)
+                  ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                  ch.setShowBadge(false)
+                  getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+              }
+
+              override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
+                  val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+                  ServiceCompat.startForeground(this, ID, buildNotif(), type)
+                  handler.removeCallbacks(tick)
+                  handler.postDelayed(tick, 30_000)
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  handler.removeCallbacks(tick)
+                  super.onDestroy()
+              }
+
+              private fun buildNotif(): Notification {
+                  val act = Store.active(Store.load())
+                  val st = Status.build(act)
+                  val pi = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                  )
+                  return NotificationCompat.Builder(this, CH)
+                      .setSmallIcon(R.drawable.ic_stat_bell)
+                      .setColor(Color.parseColor("#5B5BF0"))
+                      .setContentTitle(st.first)
+                      .setContentText(st.second)
+                      .setSubText(act?.name)
+                      .setStyle(NotificationCompat.BigTextStyle().bigText(st.second))
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .setPriority(NotificationCompat.PRIORITY_LOW)
+                      .setContentIntent(pi)
+                      .build()
+              }
+
+              companion object {
+                  const val CH = "schedule"
+                  const val ID = 1
+              }
+          }
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(c: Context, i: Intent) {
+                  if (i.action == Intent.ACTION_BOOT_COMPLETED && Prefs.lockOn && Store.load().isNotEmpty()) {
+                      ContextCompat.startForegroundService(c, Intent(c, ScheduleService::class.java))
+                  }
+              }
+          }
+          EOF_13
+          mkdir -p proj/app/src/main/java/com/zvonok/app
+          cat > proj/app/src/main/java/com/zvonok/app/Splash.kt <<'EOF_14'
+          package com.zvonok.app
+
+          import android.animation.ObjectAnimator
+          import android.animation.ValueAnimator
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.Gravity
+          import android.view.View
+          import android.view.animation.OvershootInterpolator
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+
+          class SplashActivity : AppCompatActivity() {
+              private fun fadeUp(v: View, delay: Long) {
+                  v.alpha = 0f
+                  v.translationY = dpf(24f)
+                  v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(550).start()
+              }
+
+              override fun onCreate(b: Bundle?) {
+                  super.onCreate(b)
+                  val root = FrameLayout(this)
+                  root.background = GradientDrawable(
+                      GradientDrawable.Orientation.TL_BR,
+                      intArrayOf(Color.parseColor("#4F46E5"), Color.parseColor("#7C3AED"), Color.parseColor("#C026D3"))
+                  )
+                  setContentView(root)
+                  window.statusBarColor = Color.parseColor("#4F46E5")
+                  window.navigationBarColor = Color.parseColor("#C026D3")
+
+                  val col = LinearLayout(this)
+                  col.orientation = LinearLayout.VERTICAL
+                  col.gravity = Gravity.CENTER
+                  root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+
+                  val stage = FrameLayout(this)
+                  col.addView(stage, LinearLayout.LayoutParams(dp(190), dp(190)))
+
+                  val rings = ArrayList<View>()
+                  for (i in 0..1) {
+                      val r = View(this)
+                      val g = GradientDrawable()
+                      g.setShape(GradientDrawable.OVAL)
+                      g.setColor(Color.TRANSPARENT)
+                      g.setStroke(dp(3), Color.argb(150, 255, 255, 255))
+                      r.background = g
+                      r.alpha = 0f
+                      stage.addView(r, FrameLayout.LayoutParams(dp(120), dp(120), Gravity.CENTER))
+                      rings.add(r)
+                  }
+
+                  val disc = View(this)
+                  disc.background = ovalDrawable(Color.WHITE)
+                  disc.elevation = dpf(12f)
+                  stage.addView(disc, FrameLayout.LayoutParams(dp(120), dp(120), Gravity.CENTER))
+
+                  val holder = FrameLayout(this)
+                  val bell = Ico(this, "bell", Color.parseColor("#5B4BEF"))
+                  holder.addView(bell, FrameLayout.LayoutParams(dp(70), dp(70)))
+                  holder.elevation = dpf(14f)
+                  stage.addView(holder, FrameLayout.LayoutParams(dp(70), dp(70), Gravity.CENTER))
+                  bell.pivotX = dpf(35f)
+                  bell.pivotY = dpf(9f)
+
+                  disc.scaleX = 0f
+                  disc.scaleY = 0f
+                  holder.scaleX = 0f
+                  holder.scaleY = 0f
+                  disc.animate().scaleX(1f).scaleY(1f).setDuration(550).setInterpolator(OvershootInterpolator(1.6f)).start()
+                  holder.animate().scaleX(1f).scaleY(1f).setStartDelay(150).setDuration(550).setInterpolator(OvershootInterpolator(1.6f)).start()
+
+                  val swing = ObjectAnimator.ofFloat(bell, View.ROTATION, 0f, 24f, -20f, 14f, -9f, 4f, 0f)
+                  swing.duration = 1500
+                  swing.startDelay = 650
+                  swing.start()
+
+                  for (i in 0 until rings.size) {
+                      val r = rings[i]
+                      val a = ValueAnimator.ofFloat(0f, 1f)
+                      a.duration = 1300
+                      a.startDelay = 700L + i * 350L
+                      a.repeatCount = 1
+                      a.addUpdateListener {
+                          val t = it.animatedValue as Float
+                          r.scaleX = 1f + t * 0.55f
+                          r.scaleY = 1f + t * 0.55f
+                          r.alpha = (1f - t) * 0.6f
+                      }
+                      a.start()
+                  }
+
+                  val title = TextView(this)
+                  title.text = L.t("app")
+                  title.textSize = 40f
+                  title.setTextColor(Color.WHITE)
+                  title.typeface = Typeface.DEFAULT_BOLD
+                  title.letterSpacing = 0.04f
+                  val tp = LinearLayout.LayoutParams(WRAP, WRAP)
+                  tp.topMargin = dp(20)
+                  col.addView(title, tp)
+
+                  val tag = TextView(this)
+                  tag.text = L.t("tag")
+                  tag.textSize = 15f
+                  tag.setTextColor(Color.argb(220, 255, 255, 255))
+                  val gp = LinearLayout.LayoutParams(WRAP, WRAP)
+                  gp.topMargin = dp(6)
+                  col.addView(tag, gp)
+
+                  fadeUp(title, 700)
+                  fadeUp(tag, 950)
+
+                  Handler(Looper.getMainLooper()).postDelayed({
+                      if (!isFinishing) {
+                          startActivity(Intent(this, MainActivity::class.java))
+                          overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                          finish()
+                      }
+                  }, 2700)
+              }
+          }
+          EOF_14
+          mkdir -p proj/app/src/main/java/com/zvonok/app
+          cat > proj/app/src/main/java/com/zvonok/app/Main.kt <<'EOF_15'
+          package com.zvonok.app
+
+          import android.Manifest
+          import android.app.TimePickerDialog
+          import android.content.DialogInterface
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.content.res.Configuration
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.text.InputType
+          import android.text.TextUtils
+          import android.view.Gravity
+          import android.view.View
+          import android.view.WindowManager
+          import android.view.animation.DecelerateInterpolator
+          import android.view.animation.OvershootInterpolator
+          import android.widget.EditText
+          import android.widget.FrameLayout
+          import android.widget.HorizontalScrollView
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.activity.OnBackPressedCallback
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.appcompat.app.AppCompatDelegate
+          import androidx.core.content.ContextCompat
+          import androidx.core.view.WindowCompat
+
+          class MainActivity : AppCompatActivity() {
+
+              companion object {
+                  var screen = "home"
+                  var openId = -1L
+                  var editDay = Status.dayToday()
+              }
+
+              private lateinit var root: FrameLayout
+              private var schedules: MutableList<Schedule> = mutableListOf()
+              private val handler = Handler(Looper.getMainLooper())
+              private var heroTitle: TextView? = null
+              private var heroSub: TextView? = null
+
+              private val refresher = object : Runnable {
+                  override fun run() {
+                      refreshHero()
+                      handler.postDelayed(this, 30_000)
+                  }
+              }
+
+              private val permLauncher =
+                  registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateService() }
+
+              override fun onCreate(b: Bundle?) {
+                  super.onCreate(b)
+                  Pal.dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                  schedules = Store.load()
+                  root = FrameLayout(this)
+                  root.setBackgroundColor(Pal.bg())
+                  setContentView(root)
+                  window.statusBarColor = Pal.bg()
+                  window.navigationBarColor = Pal.bg()
+                  val ic = WindowCompat.getInsetsController(window, root)
+                  ic.isAppearanceLightStatusBars = !Pal.dark
+                  ic.isAppearanceLightNavigationBars = !Pal.dark
+
+                  onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                      override fun handleOnBackPressed() {
+                          if (screen != "home") show("home", true, true) else finish()
+                      }
+                  })
+
+                  show(screen, false)
+
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  else updateService()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  handler.post(refresher)
+              }
+
+              override fun onPause() {
+                  handler.removeCallbacks(refresher)
+                  super.onPause()
+              }
+
+              // ---------------------------------------------------------------- helpers
+
+              private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+              private fun updateService() {
+                  val i = Intent(this, ScheduleService::class.java)
+                  if (Prefs.lockOn && schedules.isNotEmpty()) ContextCompat.startForegroundService(this, i)
+                  else stopService(i)
+              }
+
+              private fun persist() {
+                  Store.save(schedules)
+                  updateService()
+              }
+
+              private fun refreshHero() {
+                  val a = Store.active(schedules) ?: return
+                  val st = Status.build(a)
+                  heroTitle?.text = st.first
+                  heroSub?.text = st.second
+              }
+
+              private fun tv(t: String, sp: Float, color: Int, bold: Boolean = false): TextView {
+                  val v = TextView(this)
+                  v.text = t
+                  v.textSize = sp
+                  v.setTextColor(color)
+                  if (bold) v.typeface = Typeface.DEFAULT_BOLD
+                  return v
+              }
+
+              private fun lin(vertical: Boolean = true): LinearLayout {
+                  val l = LinearLayout(this)
+                  l.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                  return l
+              }
+
+              private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
+
+              private fun circleBtn(icon: String, bg: Int, fg: Int, onClick: () -> Unit): View {
+                  val f = FrameLayout(this)
+                  f.background = ovalDrawable(bg, Pal.line(), 1)
+                  f.addView(Ico(this, icon, fg), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                  f.pressable(onClick)
+                  return f
+              }
+
+              private fun topBar(title: View, onBack: (() -> Unit)?, right: View?): View {
+                  val row = lin(false)
+                  row.gravity = Gravity.CENTER_VERTICAL
+                  row.setPadding(dp(16), dp(12), dp(16), dp(8))
+                  if (onBack != null) row.addView(circleBtn("back", Pal.card(), Pal.text(), onBack), lp(dp(44), dp(44)))
+                  val tl = lp(0, WRAP, 1f)
+                  tl.leftMargin = dp(12)
+                  tl.rightMargin = dp(8)
+                  row.addView(title, tl)
+                  if (right != null) row.addView(right, lp(dp(44), dp(44)))
+                  return row
+              }
+
+              private fun fab(onClick: () -> Unit): View {
+                  val f = FrameLayout(this)
+                  f.background = gradDrawable(GRADS[0], 0f, true)
+                  f.elevation = dpf(8f)
+                  f.addView(Ico(this, "plus", Color.WHITE, 2.6f), FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+                  f.pressable(onClick)
+                  f.scaleX = 0f
+                  f.scaleY = 0f
+                  f.animate().scaleX(1f).scaleY(1f).setStartDelay(300).setDuration(420)
+                      .setInterpolator(OvershootInterpolator(2f)).start()
+                  return f
+              }
+
+              private fun fabParams(): FrameLayout.LayoutParams {
+                  val p = FrameLayout.LayoutParams(dp(62), dp(62), Gravity.BOTTOM or Gravity.END)
+                  p.setMargins(0, 0, dp(22), dp(26))
+                  return p
+              }
+
+              private fun styledEdit(hint: String, text: String): EditText {
+                  val e = EditText(this)
+                  e.setText(text)
+                  e.hint = hint
+                  e.setTextColor(Pal.text())
+                  e.setHintTextColor(Pal.sub())
+                  e.textSize = 17f
+                  e.setSingleLine()
+                  e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                  e.background = rectDrawable(Pal.chip(), 14f)
+                  e.setPadding(dp(14), dp(12), dp(14), dp(12))
+                  return e
+              }
+
+              private fun confirm(msg: String, okLabel: String, onOk: () -> Unit) {
+                  AlertDialog.Builder(this)
+                      .setMessage(msg)
+                      .setPositiveButton(okLabel) { _, _ -> onOk() }
+                      .setNegativeButton(L.t("cancel"), null)
+                      .show()
+              }
+
+              private fun nameDialog(title: String, initial: String, okLabel: String, onOk: (String) -> Unit) {
+                  val et = styledEdit(L.t("name"), initial)
+                  val wrap = FrameLayout(this)
+                  wrap.setPadding(dp(24), dp(12), dp(24), 0)
+                  wrap.addView(et, FrameLayout.LayoutParams(MATCH, WRAP))
+                  val d = AlertDialog.Builder(this)
+                      .setTitle(title)
+                      .setView(wrap)
+                      .setPositiveButton(okLabel) { _, _ ->
+                          val n = et.text.toString().trim()
+                          if (n.isNotEmpty()) onOk(n)
+                      }
+                      .setNegativeButton(L.t("cancel"), null)
+                      .create()
+                  d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+                  d.show()
+                  et.requestFocus()
+                  et.selectAll()
+              }
+
+              private fun confirmDeleteSchedule(s: Schedule) {
+                  confirm(L.f("del_q", s.name), L.t("delete")) {
+                      schedules.remove(s)
+                      if (Prefs.activeId == s.id) Prefs.activeId = schedules.firstOrNull()?.id ?: -1L
+                      persist()
+                      if (screen == "edit") show("home", true, true) else show("home", false)
+                  }
+              }
+
+              // ---------------------------------------------------------------- navigation
+
+              private fun show(name: String, animate: Boolean = true, back: Boolean = false) {
+                  heroTitle = null
+                  heroSub = null
+                  val sch = schedules.firstOrNull { it.id == openId }
+                  val v: View
+                  if (name == "edit" && sch != null) {
+                      screen = "edit"
+                      v = editorScreen(sch)
+                  } else if (name == "settings") {
+                      screen = "settings"
+                      v = settingsScreen()
+                  } else {
+                      screen = "home"
+                      v = homeScreen()
+                  }
+                  v.setBackgroundColor(Pal.bg())
+                  val old = if (root.childCount > 0) root.getChildAt(0) else null
+                  root.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+                  if (old == null) return
+                  if (animate) {
+                      val w = root.width.toFloat().coerceAtLeast(1f)
+                      v.translationX = if (back) -w * 0.25f else w * 0.25f
+                      v.alpha = 0f
+                      v.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(DecelerateInterpolator()).start()
+                      old.animate().alpha(0f).setDuration(160).withEndAction { root.removeView(old) }.start()
+                  } else {
+                      root.removeView(old)
+                  }
+              }
+
+              // ---------------------------------------------------------------- HOME
+
+              private fun homeScreen(): View {
+                  val frame = FrameLayout(this)
+                  val scroll = ScrollView(this)
+                  scroll.isFillViewport = true
+                  scroll.isVerticalScrollBarEnabled = false
+                  scroll.clipToPadding = false
+                  scroll.setPadding(0, 0, 0, dp(100))
+                  val col = lin()
+                  col.setPadding(dp(20), dp(16), dp(20), dp(8))
+                  scroll.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+                  frame.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+
+                  val head = lin(false)
+                  head.gravity = Gravity.CENTER_VERTICAL
+                  val logo = FrameLayout(this)
+                  logo.background = gradDrawable(GRADS[0], 0f, true)
+                  logo.addView(Ico(this, "bell", Color.WHITE), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                  head.addView(logo, lp(dp(46), dp(46)))
+                  val titles = lin()
+                  titles.addView(tv(L.t("app"), 26f, Pal.text(), true))
+                  titles.addView(tv(L.t("my"), 13f, Pal.sub()))
+                  val tl = lp(0, WRAP, 1f)
+                  tl.leftMargin = dp(12)
+                  head.addView(titles, tl)
+                  head.addView(circleBtn("gear", Pal.card(), Pal.text()) { show("settings") }, lp(dp(46), dp(46)))
+                  col.addView(head)
+
+                  val act = Store.active(schedules)
+                  if (act != null) {
+                      val hero = lin()
+                      hero.setPadding(dp(20), dp(18), dp(20), dp(18))
+                      hero.background = gradDrawable(gi(act), 26f)
+                      val top = lin(false)
+                      top.gravity = Gravity.CENTER_VERTICAL
+                      top.addView(Ico(this, "bell", Color.WHITE), lp(dp(16), dp(16)))
+                      val lbl = tv(L.t("on_lock") + " · " + act.name, 12f, Color.argb(215, 255, 255, 255), true)
+                      lbl.maxLines = 1
+                      lbl.ellipsize = TextUtils.TruncateAt.END
+                      val ll = lp(0, WRAP, 1f)
+                      ll.leftMargin = dp(6)
+                      top.addView(lbl, ll)
+                      hero.addView(top)
+                      val st = Status.build(act)
+                      val ht = tv(st.first, 19f, Color.WHITE, true)
+                      val hs = tv(st.second, 14f, Color.argb(225, 255, 255, 255))
+                      heroTitle = ht
+                      heroSub = hs
+                      val hp = lp(MATCH, WRAP)
+                      hp.topMargin = dp(10)
+                      hero.addView(ht, hp)
+                      val sp = lp(MATCH, WRAP)
+                      sp.topMargin = dp(4)
+                      hero.addView(hs, sp)
+                      val heroLp = lp(MATCH, WRAP)
+                      heroLp.topMargin = dp(20)
+                      col.addView(hero, heroLp)
+                      hero.alpha = 0f
+                      hero.animate().alpha(1f).setDuration(400).start()
+                  }
+
+                  if (schedules.isEmpty()) {
+                      val box = lin()
+                      box.gravity = Gravity.CENTER
+                      box.addView(EmptyArt(this), lp(dp(230), dp(195)))
+                      val e1 = tv(L.t("empty"), 28f, Pal.text(), true)
+                      e1.gravity = Gravity.CENTER
+                      box.addView(e1, lp(WRAP, WRAP))
+                      val e2 = tv(L.t("empty_hint"), 15f, Pal.sub())
+                      e2.gravity = Gravity.CENTER
+                      e2.setPadding(dp(30), dp(8), dp(30), 0)
+                      box.addView(e2, lp(MATCH, WRAP))
+                      box.alpha = 0f
+                      box.animate().alpha(1f).setStartDelay(150).setDuration(500).start()
+                      col.addView(box, lp(MATCH, 0, 1f))
+                  } else {
+                      val lab = tv(L.t("my").uppercase(), 12f, Pal.sub(), true)
+                      lab.letterSpacing = 0.08f
+                      lab.setPadding(dp(4), dp(22), 0, 0)
+                      col.addView(lab)
+                      schedules.forEachIndexed { i, s ->
+                          val cp = lp(MATCH, WRAP)
+                          cp.topMargin = dp(12)
+                          col.addView(scheduleCard(s, i), cp)
+                      }
+                  }
+
+                  frame.addView(fab { newScheduleDialog() }, fabParams())
+                  return frame
+              }
+
+              private fun newScheduleDialog() {
+                  nameDialog(L.t("new_schedule"), L.t("def_name") + " " + (schedules.size + 1), L.t("create")) { n ->
+                      val s = Schedule(System.currentTimeMillis(), n)
+                      schedules.add(s)
+                      if (schedules.size == 1) Prefs.activeId = s.id
+                      persist()
+                      openId = s.id
+                      editDay = Status.dayToday()
+                      show("edit")
+                  }
+              }
+
+              private fun scheduleCard(s: Schedule, i: Int): View {
+                  val isActive = Store.active(schedules)?.id == s.id
+                  val row = lin(false)
+                  row.gravity = Gravity.CENTER_VERTICAL
+                  row.setPadding(dp(14), dp(14), dp(14), dp(14))
+                  row.background = rectDrawable(Pal.card(), 22f, Pal.line(), 1)
+
+                  val badge = FrameLayout(this)
+                  badge.background = gradDrawable(gi(s), 0f, true)
+                  badge.addView(Ico(this, "clock", Color.WHITE), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                  row.addView(badge, lp(dp(50), dp(50)))
+
+                  val mid = lin()
+                  val nm = tv(s.name, 17f, Pal.text(), true)
+                  nm.maxLines = 1
+                  nm.ellipsize = TextUtils.TruncateAt.END
+                  mid.addView(nm)
+                  mid.addView(tv(L.lessons(s.count()), 13f, Pal.sub()))
+                  val ml = lp(0, WRAP, 1f)
+                  ml.leftMargin = dp(14)
+                  ml.rightMargin = dp(8)
+                  row.addView(mid, ml)
+
+                  val bellBtn = circleBtn(
+                      "bell",
+                      if (isActive) Pal.accent() else Pal.chip(),
+                      if (isActive) Color.WHITE else Pal.sub()
+                  ) {
+                      Prefs.activeId = s.id
+                      updateService()
+                      show("home", false)
+                  }
+                  row.addView(bellBtn, lp(dp(42), dp(42)))
+
+                  row.pressable {
+                      openId = s.id
+                      editDay = Status.dayToday()
+                      show("edit")
+                  }
+                  row.setOnLongClickListener {
+                      confirmDeleteSchedule(s)
+                      true
+                  }
+                  row.alpha = 0f
+                  row.translationY = dpf(18f)
+                  row.animate().alpha(1f).translationY(0f).setStartDelay(80L * i).setDuration(320)
+                      .setInterpolator(DecelerateInterpolator()).start()
+                  return row
+              }
+
+              // ---------------------------------------------------------------- EDITOR
+
+              private fun editorScreen(s: Schedule): View {
+                  val frame = FrameLayout(this)
+                  val col = lin()
+                  frame.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+
+                  val nameTv = tv(s.name, 22f, Pal.text(), true)
+                  nameTv.maxLines = 1
+                  nameTv.ellipsize = TextUtils.TruncateAt.END
+                  nameTv.pressable {
+                      nameDialog(L.t("name"), s.name, L.t("save")) { n ->
+                          s.name = n
+                          persist()
+                          nameTv.text = n
+                      }
+                  }
+                  val trash = circleBtn("trash", Pal.card(), Pal.danger()) { confirmDeleteSchedule(s) }
+                  col.addView(topBar(nameTv, { show("home", true, true) }, trash))
+
+                  val hs = HorizontalScrollView(this)
+                  hs.isHorizontalScrollBarEnabled = false
+                  val chipRow = lin(false)
+                  chipRow.setPadding(dp(16), dp(4), dp(16), dp(8))
+                  hs.addView(chipRow)
+                  col.addView(hs, lp(MATCH, WRAP))
+
+                  val sc = ScrollView(this)
+                  sc.isVerticalScrollBarEnabled = false
+                  sc.clipToPadding = false
+                  sc.setPadding(0, 0, 0, dp(110))
+                  val box = lin()
+                  box.setPadding(dp(20), dp(8), dp(20), dp(8))
+                  sc.addView(box, FrameLayout.LayoutParams(MATCH, WRAP))
+                  col.addView(sc, lp(MATCH, 0, 1f))
+
+                  var renderAll: () -> Unit = {}
+
+                  fun renderChips() {
+                      chipRow.removeAllViews()
+                      val today = Status.dayToday()
+                      for (i in 0..6) {
+                          val sel = i == editDay
+                          val c = lin()
+                          c.gravity = Gravity.CENTER
+                          c.setPadding(dp(8), dp(10), dp(8), dp(10))
+                          c.background = if (sel) gradDrawable(gi(s), 18f) else rectDrawable(Pal.chip(), 18f)
+                          val n = s.days[i].size
+                          val nameColor = if (sel) Color.WHITE else if (i == today) Pal.accent() else Pal.text()
+                          c.addView(tv(L.dayShort(i), 15f, nameColor, true))
+                          c.addView(tv(if (n > 0) n.toString() else "·", 12f, if (sel) Color.WHITE else Pal.sub()))
+                          c.pressable {
+                              editDay = i
+                              renderAll()
+                          }
+                          val p = lp(dp(52), WRAP)
+                          if (i > 0) p.leftMargin = dp(8)
+                          chipRow.addView(c, p)
+                      }
+                  }
+
+                  fun renderLessons() {
+                      box.removeAllViews()
+                      val dayTitle = L.dayLong(editDay) + (if (editDay == Status.dayToday()) " · " + L.t("today") else "")
+                      box.addView(tv(dayTitle, 15f, Pal.sub()))
+                      val list = s.days[editDay].sortedBy { it.start }
+                      if (list.isEmpty()) {
+                          val e = lin()
+                          e.gravity = Gravity.CENTER
+                          e.setPadding(0, dp(30), 0, 0)
+                          e.addView(EmptyArt(this), lp(dp(190), dp(162)))
+                          val t = tv(L.t("no_lessons"), 16f, Pal.sub())
+                          t.gravity = Gravity.CENTER
+                          e.addView(t, lp(WRAP, WRAP))
+                          box.addView(e, lp(MATCH, WRAP))
+                          return
+                      }
+                      val now = Status.nowMin()
+                      list.forEachIndexed { i, l ->
+                          val r = lin(false)
+                          r.gravity = Gravity.CENTER_VERTICAL
+                          r.setPadding(dp(14), dp(12), dp(8), dp(12))
+                          val live = editDay == Status.dayToday() && now >= l.start && now < l.end
+                          r.background = if (live) rectDrawable(Pal.card(), 20f, Pal.accent(), 2)
+                          else rectDrawable(Pal.card(), 20f, Pal.line(), 1)
+                          val times = lin()
+                          times.addView(tv(L.time(l.start), 16f, Pal.text(), true))
+                          times.addView(tv(L.time(l.end), 13f, Pal.sub()))
+                          r.addView(times, lp(WRAP, WRAP))
+                          val bar = View(this)
+                          bar.background = gradDrawable(gi(s), 2f)
+                          val bp = lp(dp(4), dp(40))
+                          bp.leftMargin = dp(12)
+                          bp.rightMargin = dp(12)
+                          r.addView(bar, bp)
+                          val nm = tv(l.name, 17f, Pal.text(), true)
+                          nm.maxLines = 2
+                          nm.ellipsize = TextUtils.TruncateAt.END
+                          r.addView(nm, lp(0, WRAP, 1f))
+                          r.addView(circleBtn("trash", Pal.chip(), Pal.sub()) {
+                              s.days[editDay].remove(l)
+                              persist()
+                              renderAll()
+                          }, lp(dp(38), dp(38)))
+                          r.pressable { lessonDialog(s, l) { renderAll() } }
+                          r.alpha = 0f
+                          r.translationY = dpf(14f)
+                          r.animate().alpha(1f).translationY(0f).setStartDelay(50L * i).setDuration(280)
+                              .setInterpolator(DecelerateInterpolator()).start()
+                          val rp = lp(MATCH, WRAP)
+                          rp.topMargin = dp(10)
+                          box.addView(r, rp)
+                      }
+                  }
+
+                  renderAll = {
+                      renderChips()
+                      renderLessons()
+                  }
+                  renderAll()
+
+                  frame.addView(fab { lessonDialog(s, null) { renderAll() } }, fabParams())
+                  return frame
+              }
+
+              private fun lessonDialog(s: Schedule, existing: Lesson?, done: () -> Unit) {
+                  val list = s.days[editDay]
+                  var st = existing?.start ?: ((list.maxOfOrNull { it.end } ?: (8 * 60 + 20)) + 10).coerceAtMost(22 * 60)
+                  var en = existing?.end ?: (st + 45).coerceAtMost(23 * 60 + 59)
+
+                  val wrap = lin()
+                  wrap.setPadding(dp(24), dp(12), dp(24), 0)
+                  val et = styledEdit(L.t("subject"), existing?.name ?: "")
+                  wrap.addView(et, lp(MATCH, WRAP))
+
+                  val vS = tv(L.time(st), 22f, Pal.text(), true)
+                  val vE = tv(L.time(en), 22f, Pal.text(), true)
+
+                  fun timeBox(label: String, v: TextView, pick: () -> Unit): View {
+                      val b = lin()
+                      b.setPadding(dp(14), dp(10), dp(14), dp(10))
+                      b.background = rectDrawable(Pal.chip(), 16f)
+                      b.addView(tv(label, 12f, Pal.sub()))
+                      b.addView(v)
+                      b.pressable(pick)
+                      return b
+                  }
+
+                  val pickS = {
+                      TimePickerDialog(this, { _, h, m ->
+                          st = h * 60 + m
+                          vS.text = L.time(st)
+                      }, st / 60, st % 60, Prefs.h24).show()
+                  }
+                  val pickE = {
+                      TimePickerDialog(this, { _, h, m ->
+                          en = h * 60 + m
+                          vE.text = L.time(en)
+                      }, en / 60, en % 60, Prefs.h24).show()
+                  }
+
+                  val times = lin(false)
+                  times.addView(timeBox(L.t("start"), vS, pickS), lp(0, WRAP, 1f))
+                  val ep = lp(0, WRAP, 1f)
+                  ep.leftMargin = dp(12)
+                  times.addView(timeBox(L.t("end"), vE, pickE), ep)
+                  val tp = lp(MATCH, WRAP)
+                  tp.topMargin = dp(14)
+                  wrap.addView(times, tp)
+
+                  val d = AlertDialog.Builder(this)
+                      .setTitle(if (existing == null) L.t("new_lesson") else L.t("edit_lesson"))
+                      .setView(wrap)
+                      .setPositiveButton(L.t("save"), null)
+                      .setNegativeButton(L.t("cancel"), null)
+                      .create()
+                  d.setOnShowListener {
+                      d.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                          val n = et.text.toString().trim()
+                          if (n.isEmpty()) {
+                              toast(L.t("err_name"))
+                              return@setOnClickListener
+                          }
+                          if (en <= st) {
+                              toast(L.t("err_time"))
+                              return@setOnClickListener
+                          }
+                          if (existing != null) list.remove(existing)
+                          list.add(Lesson(n, st, en))
+                          list.sortBy { it.start }
+                          persist()
+                          d.dismiss()
+                          done()
+                      }
+                  }
+                  d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+                  d.show()
+                  et.requestFocus()
+              }
+
+              // ---------------------------------------------------------------- SETTINGS
+
+              private fun sectionLabel(t: String): View {
+                  val v = tv(t.uppercase(), 12f, Pal.sub(), true)
+                  v.letterSpacing = 0.08f
+                  v.setPadding(dp(4), dp(20), 0, 0)
+                  return v
+              }
+
+              private fun card(parent: LinearLayout): LinearLayout {
+                  val c = lin()
+                  c.setPadding(dp(16), dp(16), dp(16), dp(16))
+                  c.background = rectDrawable(Pal.card(), 22f, Pal.line(), 1)
+                  val p = lp(MATCH, WRAP)
+                  p.topMargin = dp(8)
+                  parent.addView(c, p)
+                  return c
+              }
+
+              private fun divider(): View {
+                  val v = View(this)
+                  v.setBackgroundColor(Pal.line())
+                  return v
+              }
+
+              private fun rowHead(icon: String, title: String, sub: String?, right: View?, titleColor: Int = Pal.text()): LinearLayout {
+                  val r = lin(false)
+                  r.gravity = Gravity.CENTER_VERTICAL
+                  val ib = FrameLayout(this)
+                  ib.background = ovalDrawable(Pal.chip())
+                  val iconColor = if (titleColor == Pal.text()) Pal.accent() else titleColor
+                  ib.addView(Ico(this, icon, iconColor), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+                  r.addView(ib, lp(dp(38), dp(38)))
+                  val m = lin()
+                  m.addView(tv(title, 16f, titleColor, true))
+                  if (sub != null) m.addView(tv(sub, 13f, Pal.sub()))
+                  val ml = lp(0, WRAP, 1f)
+                  ml.leftMargin = dp(12)
+                  ml.rightMargin = dp(8)
+                  r.addView(m, ml)
+                  if (right != null) r.addView(right, lp(WRAP, WRAP))
+                  return r
+              }
+
+              private fun chips(options: List<String>, sel: Int, onSel: (Int) -> Unit): LinearLayout {
+                  val row = lin(false)
+                  options.forEachIndexed { i, o ->
+                      val t = tv(o, 14f, if (i == sel) Color.WHITE else Pal.text(), i == sel)
+                      t.gravity = Gravity.CENTER
+                      t.maxLines = 1
+                      t.setPadding(dp(8), dp(11), dp(8), dp(11))
+                      t.background = if (i == sel) gradDrawable(GRADS[0], 20f) else rectDrawable(Pal.chip(), 20f)
+                      t.pressable { onSel(i) }
+                      val p = lp(0, WRAP, 1f)
+                      if (i > 0) p.leftMargin = dp(8)
+                      row.addView(t, p)
+                  }
+                  return row
+              }
+
+              private fun gap(): LinearLayout.LayoutParams {
+                  val p = lp(MATCH, WRAP)
+                  p.topMargin = dp(12)
+                  return p
+              }
+
+              private fun settingsScreen(): View {
+                  val scroll = ScrollView(this)
+                  scroll.isVerticalScrollBarEnabled = false
+                  val col = lin()
+                  scroll.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
+                  col.addView(topBar(tv(L.t("settings"), 22f, Pal.text(), true), { show("home", true, true) }, null))
+                  val body = lin()
+                  body.setPadding(dp(20), 0, dp(20), dp(30))
+                  col.addView(body, lp(MATCH, WRAP))
+
+                  body.addView(sectionLabel(L.t("appearance")))
+                  val c1 = card(body)
+                  c1.addView(rowHead("moon", L.t("theme"), null, null))
+                  c1.addView(
+                      chips(listOf(L.t("th_sys"), L.t("th_light"), L.t("th_dark")), Prefs.theme) { i ->
+                          if (i != Prefs.theme) {
+                              Prefs.theme = i
+                              AppCompatDelegate.setDefaultNightMode(Pal.nightMode(i))
+                          }
+                      }, gap()
+                  )
+                  val d1 = lp(MATCH, dp(1)); d1.topMargin = dp(16); d1.bottomMargin = dp(16)
+                  c1.addView(divider(), d1)
+                  c1.addView(rowHead("globe", L.t("language"), null, null))
+                  c1.addView(
+                      chips(L.langNames, L.langs.indexOf(Prefs.lang)) { i ->
+                          if (L.langs[i] != Prefs.lang) {
+                              Prefs.lang = L.langs[i]
+                              updateService()
+                              show("settings", false)
+                          }
+                      }, gap()
+                  )
+                  val d2 = lp(MATCH, dp(1)); d2.topMargin = dp(16); d2.bottomMargin = dp(16)
+                  c1.addView(divider(), d2)
+                  c1.addView(rowHead("clock", L.t("h24"), null, Toggle(this, Prefs.h24) { v ->
+                      Prefs.h24 = v
+                      updateService()
+                  }))
+
+                  body.addView(sectionLabel(L.t("notif")))
+                  val c2 = card(body)
+                  c2.addView(rowHead("bell", L.t("lock"), L.t("lock_sub"), Toggle(this, Prefs.lockOn) { v ->
+                      Prefs.lockOn = v
+                      updateService()
+                  }))
+
+                  body.addView(sectionLabel(L.t("data")))
+                  val c3 = card(body)
+                  val clr = rowHead("trash", L.t("clear"), null, null, Pal.danger())
+                  clr.pressable {
+                      confirm(L.t("clear_q"), L.t("delete")) {
+                          schedules.clear()
+                          Prefs.activeId = -1L
+                          persist()
+                          show("home", true, true)
+                      }
+                  }
+                  c3.addView(clr)
+
+                  body.addView(sectionLabel(L.t("about")))
+                  val c4 = card(body)
+                  c4.addView(rowHead("info", L.t("app"), L.t("version"), null))
+                  return scroll
+              }
+          }
+          EOF_15
+          base64 -d > proj/app/debug.keystore <<'EOF_KS'
+          /u3+7QAAAAIAAAABAAAAAQAPYW5kcm9pZGRlYnVna2V5AAABojU0PY4AAAT/MIIE+zAMBgorBgEE
+          ASoCEQEBBIIE6X7gK+RvpNtmAMGHRE97ibTdhTg/yOnQeN+h9k7OyJKEnc/+dsjf88lW3HniycpO
+          afPVQbLrskfefBVdZIoyp1zn2HM6scyyRf6u74UBId3zHfN6Th60+NkTnq0CVWlCVqN3biddFgBK
+          PZ1KPb42FYQcWyKHzwCtNLh4rVBtaFgEbtnfbPLRL7ZE/bPZFDt9aF4+Cq5Kc1X4y0JBnQflRjwl
+          rtLhFYrCLksgkURLbswq6sT3XUtyweWJ+lW9mB4BqqGYk2EbBxdd46TZRVb9791TnBrTRme8oljX
+          WrFcBew4ZgAyb/3f9kgdBlmN139EQk4fxqGSDTuJ38y+euoH8OhSWVHGuMjw/V0qJyr6U++ZZHG7
+          Wtd7wef1ZxEDADD4/gLU2lT2xSk69LkUyHL0S3US2LNi59Ls+hWJlTsCCs3IB+mLaLO2xCHCs3DI
+          oc3wsX7Vo2oaOe/okncYef5QGHOuH8yOjISkVRkJFO1RoxHCqU0GgrA0JtjNtt0JiHyDs6dcbrjG
+          hvUcYvP8KTXVd9Oq/bFPrq+koapZjZts6SxGoq7pN4PSiQECeWHSx8i8vTOoTo8cr8+swnIvOO6N
+          mb4NG1gGfVAeYjcChUFlzghZKuS1p+r4OQtRq3E1C7qyXfFkWiPdvgpnSpuW3EI4Vh4jcFc+ezLx
+          84+MxS+NqJ24Cn/GKpEdM/XbPvoIKMcXZaLQMt5klZ5piYnKQDz+Q85OtD0yPZbM9WpdAKu26F01
+          wD4pPpbQKaVhuJ0Cj6BCD71odgXq4mO2+aD2ddusZSa96v9qOxqAjA7Glw3GQXuHxbOmsCc/JlKS
+          w8cCn4UPodCM6uhVisEZtbUt+HhS9m47G8laKEOfTxBI9mESEpsB83EsBHLf4JS4WWkq3LqFLfCf
+          9EBZeYSHcXtFkazMuvl0mhfHNfNuKpsVHKdPGzGY1d2Co4TYuLv/295hkvK2McMbArnmyYkUfnQg
+          pAR5Go59r+Wqe7uDG6qAJMsoRvsgzY5lBzfRr/Eu8Ut6TR5wfOyy1h6ZTf1Q+eazxTwIzwfW3QgB
+          Zzn5UVaEVs+tc7H/yX86wvjMRclkbo0FanoOL7OwkjPErijb2yb8SI0zivEUvelyEmEhgWsC77bq
+          /cegFeGbL+ll1u5T9DE495LgxwFlxk/ywOo8sKBsIEi6bTqFVUqn34hQskU1fMVefDpIbeky8gWP
+          wNqEwhVlTWYYHkSFE0ciUx59dLILdrEEAe44QsWBPzjkECkuitggX2A0eUk4zxOJrDduzRW9YkaM
+          WLtdV3T41LYsWMHFY+dM1QAzsEKQFclgVzGq/6HFEDeywfZ15JximGX8QN4W0wL1pjUY6dK84hoG
+          xH1G53RACnmwMP9c9iTVzJ8UJBPKS4QrWUB/tnuTiL4I0xQFhDdHGX0dCWgW7Eh+Eh2B4nVVRKRU
+          vGfegoWRZg4KhbNXG5+m1bHtEtFG8R347HS1RoUewle7zqNsGW8oeBo/AT/sGiQQvg/SmPta14ff
+          caEUFJvqN000MmpR6qS+8l6k7EbucvTkBikwOihBL8vrdCCLhAJ2H+oga4mgOqm7FLS3kSCc5CI+
+          /slDQVA8jR6atKRdjgFmd+2o9EkTj/r/J9yIaTg6gbPYIIVgzp2U/9Lod5KB/8r+gnKl9hnnCSgf
+          6izDYK4A/mpXNvxOTwAAAAEABVguNTA5AAACzDCCAsgwggGwoAMCAQICCQC/stw0Pr0FpzANBgkq
+          hkiG9w0BAQwFADARMQ8wDQYDVQQDEwZadm9ub2swIBcNMjYxMjAyMDUyMjI1WhgPMjEyNjExMDgw
+          NTIyMjVaMBExDzANBgNVBAMTBlp2b25vazCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB
+          AMEagQ2dCVvVhi30YlUKzknWc1fCwGA+pBalb8kAc//jijpXbkAdvm7lvTU1ajhDzDL1vYsL+0wA
+          JPRld4r1dyIPkhX1t3Tbq1a4xSs48ZGH8eHVyIM9IbE66OcfxwPIPFreqJG7S0yDb7YDboGAt7hB
+          LUBbL6wiJvBAIGHKO71wbqd1M8J/KtiVG2HB222iN2Pgs6rgFBj+ST+HRV+sUTWNQTipxqOltn29
+          l1Qks2uk+6KRH5gdc9ALcmHakky01dvI3nduOib7/kcQyvcf4WaZJAIAOacc2eif5AqMKKUq5fd7
+          OQdJ4tsiyVPWswrwgiX5allpZR7HWm1D5oiFCkMCAwEAAaMhMB8wHQYDVR0OBBYEFI4WNLZqYzd0
+          t4WTKCeWg+0Cn9rlMA0GCSqGSIb3DQEBDAUAA4IBAQCS8ydzNsUR2GuxVk27zxsJHGa2lFmZV7X3
+          1F2tD+wiRk/U5LefcW2kneMd4iATH9kKhbqj/Njxq1g/c8OiZNGHQQPZFwsAgxDj+GY7c9I+e9vV
+          kO2d4Uh3y/8IwwEHWFumLj9MXn8Qz9j1xpDsDiUUvcoI1vu3OqpWbQF2j7zcpsPsHe2U+rUOo34+
+          JuaAzMCV8zuY3YhtmYDjh8cJLZw/fQhvX4vXJFcgB6Pkv8EDm+kcytYPzvFmKUMfhfF36YgCkrA9
+          gvrfxnn8BTXhMLeYWShEmc+drGXE5z3kwjKY1x3AUnMQy0GYJtEu9idWMNIRzXmIvHH2T3vH5DMM
+          oQ7nuBf13SxPG9R0HxtqtCGBYjk5wCQ=
+          EOF_KS
+      - name: Build APK
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Publish release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp proj/app/build/outputs/apk/debug/app-debug.apk Zvonok.apk
+          gh release create "v${{ github.run_number }}" Zvonok.apk --title "Звонок v${{ github.run_number }}" --notes "APK для установки на Android"
